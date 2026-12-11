@@ -1,32 +1,31 @@
 # estimativa do ângulo de inclinação de um documento
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageOps
 from .gradiente import magnitude_gradiente
 
 ANGULOS_TESTADOS = np.arange(-15, 15.25, 0.25)
 LADO_MAXIMO = 800
+MARGEM_CENTRAL = 0.2
 
 # função objetivo para variância da soma dos pixels de cada linha
-def variancia_projecao(bordas: Image.Image) -> float:
+def variancia_projecao(bordas):
 
     # projeção horizontal
-    projecao = np.asarray(bordas, dtype=float).sum(axis=1)
+    projecao = np.asarray(bordas, dtype = float).sum(axis = 1)
     return projecao.var()
 
 # devolve o ângulo de inclinação do documento em graus
-def estimar_angulo(imagem: Image.Image) -> float:
+def estimar_angulo(imagem):
 
-    # tons de cinza (cria uma cópia)
-    reduzida = imagem.convert("L")
-
-    # reduz mantendo a proporção
+    centro = ImageOps.crop(imagem, int(MARGEM_CENTRAL * min(imagem.size)))
+    reduzida = centro.convert("L")
     reduzida.thumbnail((LADO_MAXIMO, LADO_MAXIMO))
 
     magnitude = magnitude_gradiente(np.asarray(reduzida))
     bordas = Image.fromarray(magnitude.astype(np.float32))
 
     pontuacoes = [
-        variancia_projecao(bordas.rotate(angulo, resample=Image.Resampling.BILINEAR))
+        variancia_projecao(bordas.rotate(angulo, resample = Image.Resampling.BILINEAR))
         for angulo in ANGULOS_TESTADOS
     ]
     return float(ANGULOS_TESTADOS[np.argmax(pontuacoes)])

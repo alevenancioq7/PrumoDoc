@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+    <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        
+        <title>PrumoDoc — endireitar e recortar</title>
+        
+        <style>
+            :root { --roxo: #7c4dff; --azul: #2f7cf6; --verde: #0f9d8a; }
+            * { box-sizing: border-box; }
+            body { margin: 0; font: 16px/1.5 system-ui, sans-serif; background: #f4f6fb; color: #1d2233; }
+            header { background: linear-gradient(120deg, var(--roxo), var(--azul)); color: #fff; padding: 28px 20px; text-align: center; }
+            header h1 { margin: 0 0 4px; }
+            header p { margin: 0; }
+            main { max-width: 1100px; margin: 0 auto; padding: 20px; }
+            .envio { display: block; border: 3px dashed var(--roxo); border-radius: 14px; padding: 36px 20px; text-align: center; background: #fff; cursor: pointer; font-weight: 600; }
+            .envio:hover { background: #f0ebff; }
+            #aviso { text-align: center; font-weight: 600; min-height: 1.5em; }
+            #resultado { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; align-items: start; }
+            figure { margin: 0; background: #fff; border-radius: 12px; padding: 12px; box-shadow: 0 2px 8px #0002; text-align: center; }
+            figure img, figure canvas { width: 100%; max-height: 70vh; object-fit: contain; border-radius: 8px; display: block; }
+            canvas { cursor: grab; touch-action: none; }
+            .dica { margin: 8px 0; font-size: .9rem; color: #51607a; }
+            button, .baixar { font: inherit; border: 0; border-radius: 10px; padding: 10px 18px; color: #fff; background: var(--roxo); cursor: pointer; text-decoration: none; font-weight: 600; margin: 4px; display: inline-block; }
+            button.cinza { background: #8891a8; }
+            .baixar { background: var(--verde); padding: 12px 24px; }
+            .centro { text-align: center; margin: 20px 0; }
+            [hidden] { display: none !important; }
+        </style>
+    </head>
+    
+    <body>
+        <header>
+            <h1>PrumoDoc</h1>
+            <p>Envie a foto que deseja ajustar.</p>
+        </header>
+        
+        <main>
+            <label class="envio">📄 Clique aqui para escolher a foto
+                <input id="foto" type="file" accept="image/*" hidden>
+            </label>
+            
+            <p id="aviso"></p>
+            <div id="resultado" hidden>
+                <figure><figcaption>Antes</figcaption><img id="antes" alt="Foto original"></figure>
+                <figure>
+                    <figcaption>Ajuste o recorte</figcaption>
+                    <canvas id="quadro"></canvas>
+                    <p class="dica">Arraste os 4 círculos azuis até as pontas da folha. Dentro da área clara fica o que será mantido.</p>
+                    <button id="aplicar">Aplicar ajuste</button>
+                    <button id="restaurar" class="cinza">Voltar ao recorte automático</button>
+                </figure>
+                <figure><figcaption>Depois</figcaption><img id="depois" alt="Folha reta e recortada"></figure>
+            </div>
+            <div class="centro"><a id="baixar" class="baixar" download="folha_corrigida.png" hidden>Baixar a imagem</a></div>
+        </main>
+        
+        <script>
+            const foto = document.getElementById("foto");
+            const aviso = document.getElementById("aviso");
+            const resultado = document.getElementById("resultado");
+            const baixar = document.getElementById("baixar");
+            const quadro = document.getElementById("quadro");
+            const ctx = quadro.getContext("2d");
+            let giradaImg = null;  
+            let cantos = [];      
+            let padrao = [];     
+            let alvo = null;       
+            
+            const carregar = (endereco) => new Promise((pronto) => {
+                const img = new Image();
+                img.onload = () => pronto(img);
+                img.src = endereco;
+            });
+            
+            function mostrarErro(texto) {
+                aviso.style.color = "#e5484d";
+                aviso.textContent = texto;
+            }
+            
+            function tracarQuadrilatero() {
+                const W = quadro.width, H = quadro.height;
+                cantos.forEach(([x, y], i) => (i ? ctx.lineTo(x * W, y * H) : ctx.moveTo(x * W, y * H)));
+                ctx.closePath();
+            }
+            
+            function desenhar() {
+                const W = quadro.width, H = quadro.height, raio = Math.max(9, W / 45);
+                ctx.drawImage(giradaImg, 0, 0, W, H);
+                ctx.beginPath();
+                ctx.rect(0, 0, W, H);
+                tracarQuadrilatero();
+                ctx.fillStyle = "rgba(0,0,0,.5)";
+                ctx.fill("evenodd");
+                ctx.beginPath();
+                tracarQuadrilatero();
+                ctx.strokeStyle = "#2f7cf6";
+                ctx.lineWidth = 3;
+                ctx.stroke();
+                ctx.fillStyle = "#2f7cf6";
+
+                cantos.forEach(([x, y]) => {
+                    ctx.beginPath();
+                    ctx.arc(x * W, y * H, raio, 0, 2 * Math.PI);
+                    ctx.fill();
+                });
+            }
+            
+            function ponto(ev) {
+                const r = quadro.getBoundingClientRect();
+                const limitar = (v) => Math.min(1, Math.max(0, v));
+                return [limitar((ev.clientX - r.left) / r.width), limitar((ev.clientY - r.top) / r.height)];
+            }
+
+            quadro.onpointerdown = (ev) => {
+                const r = quadro.getBoundingClientRect();
+                const [px, py] = ponto(ev);
+                const distancias = cantos.map(([x, y]) => Math.hypot((x - px) * r.width, (y - py) * r.height));
+                const menor = Math.min(...distancias);
+                alvo = menor < 40 ? distancias.indexOf(menor) : null;  // só pega o canto se o clique estiver perto dele
+                if (alvo !== null) quadro.setPointerCapture(ev.pointerId);
+            };
+
+            quadro.onpointermove = (ev) => {
+                if (alvo === null) return;
+                cantos[alvo] = ponto(ev);
+                desenhar();
+            };
+            quadro.onpointerup = () => { alvo = null; };
+
+            async function aplicar() {
+                aviso.style.color = "#1d2233";
+                aviso.textContent = "Recortando...";
+                const consulta = cantos.flat().map((v) => v.toFixed(5)).join(",");
+                const resposta = await fetch("/recortar?cantos=" + consulta, { method: "POST" });
+
+                if (!resposta.ok) {
+                    mostrarErro(await resposta.text());
+                    return;
+                }
+                const pronta = URL.createObjectURL(await resposta.blob());
+                document.getElementById("depois").src = pronta;
+                baixar.href = pronta;
+                baixar.hidden = false;
+                aviso.textContent = "Pronto! Se precisar, ajuste os cantos e clique em Aplicar ajuste.";
+            }
+
+            foto.onchange = async () => {
+                const arquivo = foto.files[0];
+                if (!arquivo) return;
+                resultado.hidden = true;
+                baixar.hidden = true;
+                aviso.style.color = "#1d2233";
+                aviso.textContent = "Procurando a folha... pode levar alguns segundos.";
+
+                const resposta = await fetch("/analisar", { method: "POST", body: arquivo });
+                if (!resposta.ok) {
+                    mostrarErro(await resposta.text());
+                    return;
+                }
+                const numeros = resposta.headers.get("X-Cantos").split(",").map(Number);
+                padrao = [0, 1, 2, 3].map((i) => [numeros[2 * i], numeros[2 * i + 1]]);
+                cantos = padrao.map((canto) => [...canto]);
+                giradaImg = await carregar(URL.createObjectURL(await resposta.blob()));
+                quadro.width = 560;
+                quadro.height = Math.round(560 * giradaImg.naturalHeight / giradaImg.naturalWidth);
+                document.getElementById("antes").src = URL.createObjectURL(arquivo);
+                resultado.hidden = false;
+                desenhar();
+                foto.value = "";
+                await aplicar();
+            };
+
+            document.getElementById("aplicar").onclick = aplicar;
+            document.getElementById("restaurar").onclick = () => {
+                cantos = padrao.map((canto) => [...canto]);
+                desenhar();
+                aplicar();
+            };
+        </script>
+    </body>
+</html>
