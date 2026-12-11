@@ -1,8 +1,8 @@
 import numpy as np
 import pytest
 from PIL import Image
-from src.correcao import corrigir_inclinacao
-from src.inclinacao import estimar_angulo
+from prumodoc.correcao import corrigir_inclinacao
+from prumodoc.inclinacao import estimar_angulo
 
 def criar_documento():
     pagina = np.full((400, 600), 255, dtype=np.uint8)
