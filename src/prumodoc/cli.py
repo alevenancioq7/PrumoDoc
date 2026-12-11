@@ -178,9 +178,11 @@ def _coletar(caminhos: list[str], recursivo: bool) -> tuple[list[Path], list[dic
     return arquivos, problemas
 
 
-def _formato_de(arquivo: Path, pedido: str | None) -> str:
+def _formato_de(arquivo: Path, pedido: str | None, destino: Path | None = None) -> str:
     if pedido:
         return pedido
+    if destino is not None and destino.suffix.lower() in FORMATO_POR_EXTENSAO:
+        return FORMATO_POR_EXTENSAO[destino.suffix.lower()]
     return FORMATO_POR_EXTENSAO[arquivo.suffix.lower()]
 
 
@@ -204,12 +206,12 @@ def _salvar(imagem: Image.Image, destino: Path, formato: str, qualidade: int) ->
     )
 
 
-def _nome_livre(pasta: Path, base: str, extensao: str, usados: set[Path]) -> Path:
+def _nome_livre(pasta: Path, base: str, sufixo: str, extensao: str, usados: set[Path]) -> Path:
     """Evita que duas entradas com o mesmo nome gravem no mesmo arquivo."""
-    candidato = pasta / f"{base}{extensao}"
+    candidato = pasta / f"{base}{sufixo}{extensao}"
     contador = 2
     while candidato in usados:
-        candidato = pasta / f"{base}-{contador}{extensao}"
+        candidato = pasta / f"{base}-{contador}{sufixo}{extensao}"
         contador += 1
     usados.add(candidato)
     return candidato
@@ -234,7 +236,7 @@ def _destino(
         pasta = Path(args.saida_dir).expanduser()
     else:
         pasta = arquivo.parent
-    return _nome_livre(pasta, arquivo.stem + SUFIXO_SAIDA, extensao, usados)
+    return _nome_livre(pasta, arquivo.stem, SUFIXO_SAIDA, extensao, usados)
 
 
 def _processar(
@@ -300,6 +302,13 @@ def main(argv: list[str] | None = None) -> int:
     arquivos, registros = _coletar(args.arquivos, args.recursivo)
     if args.saida and len(arquivos) > 1 and not Path(args.saida).is_dir():
         parser.error("--saida precisa ser uma pasta quando há mais de uma entrada")
+    if args.saida and len(arquivos) == 1 and not Path(args.saida).is_dir():
+        sufixo = Path(args.saida).suffix.lower()
+        if sufixo and sufixo not in FORMATO_POR_EXTENSAO:
+            parser.error(
+                f"extensão de saída não suportada: {sufixo}; "
+                f"use uma de {', '.join(sorted(FORMATO_POR_EXTENSAO))}"
+            )
 
     usados: set[Path] = set()
     for arquivo in arquivos:
@@ -307,6 +316,7 @@ def main(argv: list[str] | None = None) -> int:
         destino = None
         if not args.angulo:
             destino = _destino(arquivo, formato, len(arquivos), args, usados)
+            formato = _formato_de(arquivo, args.formato, destino)
             if destino.exists() and not args.sobrescrever:
                 registros.append(
                     {
