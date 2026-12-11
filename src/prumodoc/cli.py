@@ -19,7 +19,7 @@ from PIL import Image, ImageOps, UnidentifiedImageError
 
 from . import __version__
 from .inclinacao import estimar_angulo
-from .pagina import recortar_pagina
+from .pagina import DocumentoNaoEncontrado, recortar_pagina
 
 EXTENSOES = frozenset(
     {".jpg", ".jpeg", ".png", ".bmp", ".tif", ".tiff", ".webp"}
@@ -262,6 +262,9 @@ def _processar(
             registro["largura"], registro["altura"] = corrigida.size
             assert destino is not None
             _salvar(corrigida, destino, formato, args.qualidade)
+    except DocumentoNaoEncontrado as erro:
+        registro["status"] = "falha"
+        registro["erro"] = f"não encontrei a folha na imagem ({erro})"
     except (UnidentifiedImageError, OSError, ValueError, MemoryError, cv2.error) as erro:
         registro["status"] = "falha"
         registro["erro"] = f"{type(erro).__name__}: {erro}"
