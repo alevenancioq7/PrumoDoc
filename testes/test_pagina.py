@@ -2,7 +2,7 @@ import numpy as np
 import pytest
 from PIL import Image
 from src.inclinacao import estimar_angulo
-from src.pagina import localizar_folha, recortar_folha, recortar_cantos
+from src.pagina import localizar_folha, recortar_cantos, recortar_pagina
 
 def criar_foto():
     folha = np.full((700, 500), 235, dtype=np.uint8)
@@ -14,7 +14,7 @@ def criar_foto():
     return mesa.convert("RGB")
 
 def test_recorta_folha():
-    resultado = recortar_folha(criar_foto())
+    resultado = recortar_pagina(criar_foto())
     cinza = np.asarray(resultado.convert("L"))
     borda = np.concatenate([cinza[:4].ravel(), cinza[-4:].ravel(), cinza[:, :4].ravel(), cinza[:, -4:].ravel()])
     assert borda.mean() > 150 
