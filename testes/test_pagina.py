@@ -1,8 +1,8 @@
 import numpy as np
 import pytest
 from PIL import Image
-from src.inclinacao import estimar_angulo
-from src.pagina import localizar_folha, recortar_cantos, recortar_pagina
+from prumodoc.inclinacao import estimar_angulo
+from prumodoc.pagina import localizar_folha, recortar_cantos, recortar_pagina
 
 def criar_foto():
     folha = np.full((700, 500), 235, dtype=np.uint8)
