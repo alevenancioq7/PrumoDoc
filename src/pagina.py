@@ -77,5 +77,5 @@ def recortar_cantos(girada, cantos):
     folha = desentortar(girada, cantos)
     return corrigir_inclinacao(folha, estimar_angulo(folha))
 
-def recortar_pagina(imagem):
+def recortar_folha(imagem):
     return recortar_cantos(*localizar_folha(imagem))
